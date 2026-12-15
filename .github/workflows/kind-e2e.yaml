@@ -1,0 +1,39 @@
+# Copyright 2026 The Knative Authors.
+# SPDX-License-Identifier: Apache-2.0
+
+name: KinD e2e
+
+on:
+  pull_request:
+    branches: [ 'main', 'release-*' ]
+  push:
+    branches: [ 'main', 'release-*', 'kind-e2e-*' ]
+  workflow_dispatch:
+
+jobs:
+  githubsource-ready:
+    name: GitHubSource becomes Ready
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      KO_DOCKER_REPO: kind.local
+      KIND_CLUSTER_NAME: kind
+      CHECK_REAL_API: "true"
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v7
+
+    - name: Set up Go
+      uses: knative/actions/setup-go@main
+
+    - name: Install kind and ko
+      run: |
+        go install sigs.k8s.io/kind@v0.33.0
+        go install github.com/google/ko@v0.19.1
+        echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+    - name: Create KinD cluster
+      run: kind create cluster --wait 180s
+
+    - name: Install Knative and run the readiness test
+      run: ./test/e2e-kind.sh
